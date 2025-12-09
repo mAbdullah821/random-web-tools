@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Perfect-Fit Image & Text PDF Creator</title>
+    <!-- CDN dependencies (Requires Internet) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <!-- Local dependencies (Commented out for backup) -->
+    <!-- <script src="js/jspdf.umd.min.js"></script> -->
+    <!-- <script src="js/html2canvas.min.js"></script> -->
+
+    <style>
+      /* --- GENERAL UI STYLES --- */
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background-color: #222; /* Dark background for app */
+        display: flex;
+        flex-direction: row; /* Side-by-side layout */
+        justify-content: center;
+        align-items: flex-start;
+        padding: 30px;
+        gap: 30px;
+        margin: 0;
+        min-height: 100vh;
+        box-sizing: border-box;
+      }
+
+      /* Left Panel: Controls & Inputs */
+      .control-panel {
+        background: #333;
+        color: #eee;
+        padding: 25px;
+        border-radius: 12px;
+        width: 400px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        max-height: 90vh; /* allow scrolling if many inputs */
+        overflow-y: auto;
+        position: sticky;
+        top: 30px; /* Stick to top with margin */
+      }
+
+      h2 {
+        margin: 0 0 10px 0;
+        color: #fff;
+      }
+
+      .file-input-label {
+        display: block;
+        background: #444;
+        padding: 15px;
+        border-radius: 8px;
+        text-align: center;
+        cursor: pointer;
+        border: 2px dashed #666;
+        font-weight: bold;
+      }
+      .file-input-label:hover {
+        background: #555;
+        border-color: #888;
+      }
+      #imageInput {
+        display: none;
+      }
+
+      /* Dynamic Input List Styles */
+      #input-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .input-item {
+        display: flex;
+        align-items: center;
+        background: #444;
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid #555;
+        cursor: grab; /* Indicate draggable */
+        transition: border 0.1s; /* Smooth transition for drag indicators */
+      }
+      .input-item:active {
+        cursor: grabbing;
+      }
+      .input-item.dragging {
+        opacity: 0.5;
+        border: 2px dashed #007bff;
+      }
+      /* Drag Drop Visual Indicators */
+      .input-item.drag-over-top {
+        border-top: 3px solid #007bff !important;
+      }
+      .input-item.drag-over-bottom {
+        border-bottom: 3px solid #007bff !important;
+      }
+
+      .move-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-right: 10px;
+      }
+      .move-btn {
+        background: #555;
+        border: 1px solid #666;
+        color: #fff;
+        width: 24px;
+        height: 24px;
+        border-radius: 4px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+      }
+      .move-btn:hover {
+        background: #777;
+      }
+      .move-btn:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+      }
+      .input-thumb {
+        width: 60px;
+        height: 60px;
+        object-fit: cover;
+        border-radius: 4px;
+        margin-right: 10px;
+        flex-shrink: 0;
+      }
+      .input-text {
+        flex: 1;
+        height: 60px;
+        padding: 8px;
+        resize: none;
+        border: none;
+        border-radius: 4px;
+        background: #eee;
+        font-family: inherit;
+      }
+
+      .input-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        margin-left: 10px;
+      }
+      .width-toggle-btn {
+        background: #555;
+        border: 1px solid #777;
+        color: white;
+        padding: 4px 8px;
+        font-size: 12px;
+        border-radius: 4px;
+        cursor: pointer;
+        width: 80px;
+      }
+      .width-toggle-btn.active {
+        background: #007bff;
+        border-color: #0056b3;
+      }
+      .remove-btn {
+        background: none;
+        border: none;
+        color: #ff4444;
+        font-size: 20px;
+        cursor: pointer;
+        padding: 5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .remove-btn:hover {
+        color: #ff0000;
+        transform: scale(1.1);
+      }
+
+      .download-btn {
+        background-color: #007bff;
+        color: white;
+        border: none;
+        padding: 15px;
+        border-radius: 8px;
+        cursor: pointer;
+        font-size: 18px;
+        font-weight: bold;
+        transition: background-color 0.2s;
+        width: 100%;
+      }
+      .download-btn:hover {
+        background-color: #0056b3;
+      }
+      .download-btn:disabled {
+        background-color: #666;
+        cursor: not-allowed;
+      }
+
+      .action-btn {
+        padding: 10px;
+        border-radius: 6px;
+        border: none;
+        cursor: pointer;
+        font-weight: bold;
+        transition: background 0.2s;
+        font-size: 14px;
+      }
+      .secondary-btn {
+        background-color: #555;
+        color: white;
+        border: 1px solid #666;
+      }
+      .secondary-btn:hover {
+        background-color: #666;
+      }
+
+      /* --- THE A4 PREVIEW PAGE (Right Panel) --- */
+      /* Fixed pixel dimensions for A4 at 96 DPI */
+      #a4-preview-container {
+        /* This container is just for display on screen, to center the A4 page */
+        display: flex;
+        flex-direction: column; /* Vertical stack for multiple pages */
+        justify-content: flex-start;
+        align-items: center;
+        padding: 20px;
+        background: #222;
+        gap: 20px;
+      }
+
+      .a4-page {
+        width: 794px; /* A4 Width */
+        height: 1123px; /* A4 Height */
+        background-color: white;
+        padding: 40px; /* Page Margins */
+        box-sizing: border-box;
+        box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+        /* Ensure this element's layout is rigid for the screenshot */
+        position: relative;
+        overflow: hidden;
+      }
+
+      /* Grid Layout for Content */
+      .content-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px; /* Gap between columns and rows */
+        height: 100%; /* Fill the entire available page height */
+        align-content: flex-start; /* Start packing items from the top */
+      }
+
+      /* An individual Image + Text Block */
+      .grid-item {
+        /* Default width for half-row items */
+        width: calc((100% - 20px) / 2);
+        /* Height is calculated dynamically by JS */
+        display: flex;
+        flex-direction: column;
+        box-sizing: border-box;
+        padding: 10px;
+        border: 1px solid #f0f0f0; /* Subtle border for each item */
+        border-radius: 4px;
+        background: #fafafa;
+      }
+
+      /* Full width override */
+      .grid-item.full-width {
+        width: 100%;
+      }
+
+      /* Image Styling inside grid item */
+      .grid-image-container {
+        flex: 1; /* Crucial: take up all remaining vertical space */
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 0; /* Required for flex child to shrink properly */
+        overflow: hidden;
+      }
+      .grid-image {
+        width: 100%;
+        height: 100%;
+        object-fit: contain; /* Crucial: Maintain aspect ratio within the box */
+      }
+
+      /* Text Styling inside grid item */
+      .grid-text {
+        flex: 0; /* Take only the space needed for the text itself */
+        margin-top: 10px;
+        font-size: 14px;
+        color: #333;
+        text-align: center;
+        white-space: pre-wrap; /* Preserve line breaks from input */
+        flex-shrink: 0; /* Don't let text crush completely */
+      }
+
+      /* --- RESPONSIVE MEDIA QUERIES --- */
+      @media (max-width: 1250px) {
+        body {
+          flex-direction: column;
+          align-items: center;
+          padding: 10px;
+          gap: 20px;
+        }
+
+        .control-panel {
+          width: 100%;
+          max-width: 600px;
+          position: static;
+          top: auto;
+          max-height: none;
+          overflow-y: visible;
+        }
+
+        #a4-preview-container {
+          width: 100%;
+          align-items: center; /* Center the scaled page */
+          overflow-x: hidden; /* Hide scrollbars if we are scaling to fit */
+          padding: 10px 0;
+          background: transparent;
+          box-shadow: none;
+        }
+
+        .a4-page {
+          /* We will scale this via JS, but set transform origin for smooth scaling */
+          transform-origin: top center;
+          margin-bottom: 20px;
+          box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5); /* Slightly reduced shadow for mobile */
+        }
+      }
+
+      @media (max-width: 600px) {
+        .control-panel {
+          padding: 15px;
+        }
+
+        /* Stack input item contents on very small screens */
+        .input-item {
+          flex-wrap: wrap;
+          gap: 10px;
+          justify-content: center;
+        }
+
+        .move-controls {
+          flex-direction: row; /* Horizontal arrows */
+          margin-right: 0;
+        }
+
+        .input-thumb {
+          width: 80px;
+          height: 80px;
+          margin: 0;
+        }
+
+        .input-text {
+          width: 100%;
+          min-width: 100%;
+          height: 50px;
+          order: 3; /* Force text to bottom */
+        }
+
+        .input-controls {
+          flex-direction: row;
+          margin-left: 0;
+          width: 100%;
+          justify-content: space-between;
+          align-items: center;
+        }
+
+        .width-toggle-btn {
+          flex: 1;
+          padding: 8px;
+        }
+
+        .remove-btn {
+          padding: 8px 15px;
+          background: #444;
+          border-radius: 4px;
+          margin-left: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="control-panel">
+      <h2>Control Panel</h2>
+      <label for="imageInput" class="file-input-label">
+        + Click to Select Images
+      </label>
+      <input type="file" id="imageInput" multiple accept="image/*" />
+
+      <div id="input-list">
+        <p style="text-align: center; color: #888">
+          Select images to begin adding text.
+        </p>
+      </div>
+
+      <div
+        style="
+          margin-top: auto;
+          display: flex;
+          gap: 10px;
+          flex-direction: column;
+        "
+      >
+        <div style="display: flex; gap: 10px">
+          <button
+            class="action-btn secondary-btn"
+            onclick="saveProject()"
+            style="flex: 1"
+          >
+            💾 Save Project
+          </button>
+          <button
+            class="action-btn secondary-btn"
+            onclick="document.getElementById('projectInput').click()"
+            style="flex: 1"
+          >
+            📂 Load Project
+          </button>
+          <input
+            type="file"
+            id="projectInput"
+            accept=".json"
+            style="display: none"
+          />
+        </div>
+        <button class="download-btn" onclick="generatePDF()" id="downloadBtn">
+          Download PDF
+        </button>
+      </div>
+    </div>
+
+    <div id="a4-preview-container">
+      <!-- Pages will be rendered here dynamically -->
+    </div>
+
+    <script>
+      const imageInput = document.getElementById("imageInput");
+      const inputListContainer = document.getElementById("input-list");
+      const previewContainer = document.getElementById("a4-preview-container");
+      const downloadBtn = document.getElementById("downloadBtn");
+
+      // Main state object to hold data
+      // Structure: [ [item1, item2], [item3] ] where each inner array is a page
+      let pages = [[]];
+      let targetPageIndex = null; // Track which page to add images to
+
+      // --- 1. Handle Image Selection ---
+      imageInput.addEventListener("change", async (e) => {
+        const files = Array.from(e.target.files).filter((f) =>
+          f.type.startsWith("image/")
+        );
+        if (files.length === 0) {
+          targetPageIndex = null; // Reset if cancelled
+          return;
+        }
+
+        // Show loading state only if totally empty
+        if (pages.length === 1 && pages[0].length === 0) {
+          inputListContainer.innerHTML =
+            '<p style="color:#ccc;">Loading images...</p>';
+        }
+
+        // Read all images asynchronously
+        const imagePromises = files.map((file) => {
+          return new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (event) => resolve(event.target.result);
+            reader.readAsDataURL(file);
+          });
+        });
+
+        const imageUrls = await Promise.all(imagePromises);
+
+        // Append new images to the TARGET page or LAST page
+        const newItems = imageUrls.map((url) => ({
+          imgUrl: url,
+          text: "",
+          fullWidth: false, // Default to half width
+        }));
+
+        // Ensure at least one page exists
+        if (pages.length === 0) pages.push([]);
+
+        // Determine target: use specific page if set, otherwise last page
+        const indexToUse =
+          targetPageIndex !== null &&
+          targetPageIndex >= 0 &&
+          targetPageIndex < pages.length
+            ? targetPageIndex
+            : pages.length - 1;
+
+        pages[indexToUse] = [...pages[indexToUse], ...newItems];
+
+        // Reset target
+        targetPageIndex = null;
+
+        // Clear input so same files can be selected again if desired
+        imageInput.value = "";
+
+        // Render UI
+        renderInputFields();
+        renderPreviewGrid();
+      });
+
+      // --- 2. Render Input Fields in Control Panel ---
+      // We need to store dragged source indices
+      let draggedSource = null; // { pageIndex, itemIndex }
+
+      function renderInputFields() {
+        inputListContainer.innerHTML = "";
+
+        // Helper to check if any items exist
+        const hasItems = pages.some((p) => p.length > 0);
+
+        if (!hasItems) {
+          inputListContainer.innerHTML =
+            '<p style="text-align: center; color: #888;">Select images to begin adding text.</p>';
+        }
+
+        pages.forEach((pageItems, pageIndex) => {
+          // Create Page Header
+          const pageHeader = document.createElement("div");
+          pageHeader.style.cssText =
+            "display:flex; justify-content:space-between; align-items:center; background:#222; padding:5px 10px; margin-top:20px; border-radius:4px; color:#fff; font-weight:bold;";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = `Page ${pageIndex + 1}`;
+          pageHeader.appendChild(titleSpan);
+
+          const headerBtnGroup = document.createElement("div");
+          headerBtnGroup.style.display = "flex";
+          headerBtnGroup.style.gap = "5px";
+
+          // Add Images Button
+          const addImgsBtn = document.createElement("button");
+          addImgsBtn.innerHTML = "+ Add Img";
+          addImgsBtn.title = "Add images to this page";
+          addImgsBtn.style.cssText =
+            "background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer; font-size:12px; padding:4px 8px;";
+          addImgsBtn.onclick = () => {
+            targetPageIndex = pageIndex;
+            imageInput.click();
+          };
+          headerBtnGroup.appendChild(addImgsBtn);
+
+          // Delete Page Button (only if empty or if multiple pages exist)
+          if (pages.length > 1) {
+            const delPageBtn = document.createElement("button");
+            delPageBtn.innerHTML = "&times;";
+            delPageBtn.title = "Remove Page";
+            delPageBtn.style.cssText =
+              "background:red; color:white; border:none; border-radius:4px; cursor:pointer; padding:4px 8px; font-size:14px;";
+            delPageBtn.onclick = () => {
+              if (confirm("Delete this page and all its items?")) {
+                pages.splice(pageIndex, 1);
+                renderInputFields();
+                renderPreviewGrid();
+              }
+            };
+            headerBtnGroup.appendChild(delPageBtn);
+          }
+
+          pageHeader.appendChild(headerBtnGroup);
+
+          // -- Allow dropping on Page Header (to move to top of that page) --
+          pageHeader.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            pageHeader.style.background = "#444"; // Highlight
+          });
+          pageHeader.addEventListener("dragleave", (e) => {
+            pageHeader.style.background = "#222";
+          });
+          pageHeader.addEventListener("drop", (e) => {
+            e.preventDefault();
+            pageHeader.style.background = "#222";
+
+            if (!draggedSource) return;
+            // Remove from old location
+            const movedItem = pages[draggedSource.pageIndex].splice(
+              draggedSource.itemIndex,
+              1
+            )[0];
+
+            // Add to top of this page
+            pages[pageIndex].unshift(movedItem);
+
+            renderInputFields();
+            renderPreviewGrid();
+          });
+
+          inputListContainer.appendChild(pageHeader);
+
+          // Render Items for this page
+          // Create a container for items to allow dropping into empty list
+          const itemsContainer = document.createElement("div");
+          itemsContainer.style.minHeight = "10px"; // Catch drop even if empty
+
+          itemsContainer.addEventListener("dragover", (e) => {
+            e.preventDefault();
+            // Only if hovering over the empty container area itself, not children
+            if (e.target === itemsContainer) {
+              itemsContainer.style.background = "#333";
+            }
+          });
+          itemsContainer.addEventListener("dragleave", (e) => {
+            if (e.target === itemsContainer) {
+              itemsContainer.style.background = "transparent";
+            }
+          });
+          itemsContainer.addEventListener("drop", (e) => {
+            e.preventDefault();
+            itemsContainer.style.background = "transparent";
+            // If we dropped on the container (meaning end of list or empty list)
+            if (e.target === itemsContainer && draggedSource) {
+              const movedItem = pages[draggedSource.pageIndex].splice(
+                draggedSource.itemIndex,
+                1
+              )[0];
+              pages[pageIndex].push(movedItem);
+              renderInputFields();
+              renderPreviewGrid();
+            }
+          });
+
+          inputListContainer.appendChild(itemsContainer);
+
+          pageItems.forEach((item, itemIndex) => {
+            const inputItem = document.createElement("div");
+            inputItem.className = "input-item";
+            inputItem.draggable = true;
+
+            // Store indices
+            inputItem.dataset.pageIndex = pageIndex;
+            inputItem.dataset.itemIndex = itemIndex;
+
+            // -- Drag & Drop Handlers --
+            inputItem.addEventListener("dragstart", (e) => {
+              draggedSource = { pageIndex, itemIndex };
+              setTimeout(() => inputItem.classList.add("dragging"), 0);
+            });
+
+            inputItem.addEventListener("dragend", (e) => {
+              inputItem.classList.remove("dragging");
+              document.querySelectorAll(".input-item").forEach((el) => {
+                el.classList.remove("drag-over-top", "drag-over-bottom");
+              });
+              draggedSource = null;
+            });
+
+            inputItem.addEventListener("dragover", (e) => {
+              e.preventDefault();
+              if (!draggedSource) return;
+              // Don't allow dropping on itself
+              if (
+                draggedSource.pageIndex === pageIndex &&
+                draggedSource.itemIndex === itemIndex
+              )
+                return;
+
+              const rect = inputItem.getBoundingClientRect();
+              const offset = e.clientY - rect.top;
+
+              if (offset < rect.height / 2) {
+                inputItem.classList.add("drag-over-top");
+                inputItem.classList.remove("drag-over-bottom");
+              } else {
+                inputItem.classList.add("drag-over-bottom");
+                inputItem.classList.remove("drag-over-top");
+              }
+            });
+
+            inputItem.addEventListener("dragleave", () => {
+              inputItem.classList.remove("drag-over-top", "drag-over-bottom");
+            });
+
+            inputItem.addEventListener("drop", (e) => {
+              e.preventDefault();
+              inputItem.classList.remove("drag-over-top", "drag-over-bottom");
+
+              if (!draggedSource) return;
+              if (
+                draggedSource.pageIndex === pageIndex &&
+                draggedSource.itemIndex === itemIndex
+              )
+                return;
+
+              const rect = inputItem.getBoundingClientRect();
+              const offset = e.clientY - rect.top;
+              const isTop = offset < rect.height / 2;
+
+              // 1. Remove from source
+              const movedItem = pages[draggedSource.pageIndex].splice(
+                draggedSource.itemIndex,
+                1
+              )[0];
+
+              // 2. Calculate insertion index
+              let targetItemIndex = itemIndex;
+
+              // Adjustment: If moving within same page and source was before target, shift target index back
+              if (
+                draggedSource.pageIndex === pageIndex &&
+                draggedSource.itemIndex < itemIndex
+              ) {
+                targetItemIndex -= 1;
+              }
+
+              // Insert before or after
+              const insertIndex = isTop ? targetItemIndex : targetItemIndex + 1;
+
+              pages[pageIndex].splice(insertIndex, 0, movedItem);
+
+              // Clean empty pages if necessary (optional, but keeping empty pages is usually better UX here)
+
+              renderInputFields();
+              renderPreviewGrid();
+            });
+
+            // -- Controls & Content --
+            // Move Controls
+            const moveControls = document.createElement("div");
+            moveControls.className = "move-controls";
+
+            // Up Button
+            const upBtn = document.createElement("button");
+            upBtn.className = "move-btn";
+            upBtn.innerHTML = "&#9650;";
+            upBtn.title = "Move Up";
+            // Disable if first item of first page
+            upBtn.disabled = pageIndex === 0 && itemIndex === 0;
+
+            upBtn.onclick = () => {
+              const itemToMove = pages[pageIndex].splice(itemIndex, 1)[0];
+              if (itemIndex > 0) {
+                // Same page move
+                pages[pageIndex].splice(itemIndex - 1, 0, itemToMove);
+              } else if (pageIndex > 0) {
+                // Move to end of previous page
+                pages[pageIndex - 1].push(itemToMove);
+              }
+              renderInputFields();
+              renderPreviewGrid();
+            };
+
+            // Down Button
+            const downBtn = document.createElement("button");
+            downBtn.className = "move-btn";
+            downBtn.innerHTML = "&#9660;";
+            downBtn.title = "Move Down";
+            // Disable if last item of last page
+            const isLastPage = pageIndex === pages.length - 1;
+            const isLastItem = itemIndex === pageItems.length - 1;
+            downBtn.disabled = isLastPage && isLastItem;
+
+            downBtn.onclick = () => {
+              const itemToMove = pages[pageIndex].splice(itemIndex, 1)[0];
+              if (itemIndex < pages[pageIndex].length) {
+                // length is now -1, so strictly less means we can append after current pos? No.
+                // The item is already removed. Old length was N. New length N-1.
+                // If we were at index I.
+                // If I < N-1, we can insert at I+1.
+                pages[pageIndex].splice(itemIndex + 1, 0, itemToMove);
+              } else if (!isLastPage) {
+                // Move to start of next page
+                pages[pageIndex + 1].unshift(itemToMove);
+              }
+              renderInputFields();
+              renderPreviewGrid();
+            };
+
+            moveControls.appendChild(upBtn);
+            moveControls.appendChild(downBtn);
+
+            // Image Thumb
+            const img = document.createElement("img");
+            img.src = item.imgUrl;
+            img.className = "input-thumb";
+
+            // Text Area
+            const textarea = document.createElement("textarea");
+            textarea.className = "input-text";
+            textarea.placeholder = `Text...`;
+            textarea.value = item.text;
+            textarea.addEventListener("input", (e) => {
+              item.text = e.target.value;
+              renderPreviewGrid();
+            });
+            textarea.addEventListener("dragstart", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            });
+
+            // Right Controls
+            const controlsDiv = document.createElement("div");
+            controlsDiv.className = "input-controls";
+
+            const widthBtn = document.createElement("button");
+            widthBtn.className = `width-toggle-btn ${
+              item.fullWidth ? "active" : ""
+            }`;
+            widthBtn.textContent = item.fullWidth ? "Full Width" : "Half Width";
+            widthBtn.onclick = () => {
+              item.fullWidth = !item.fullWidth;
+              widthBtn.textContent = item.fullWidth
+                ? "Full Width"
+                : "Half Width";
+              widthBtn.classList.toggle("active");
+              renderPreviewGrid();
+            };
+
+            const removeBtn = document.createElement("button");
+            removeBtn.className = "remove-btn";
+            removeBtn.innerHTML = "&times;";
+            removeBtn.onclick = () => {
+              pages[pageIndex].splice(itemIndex, 1);
+              renderInputFields();
+              renderPreviewGrid();
+            };
+
+            controlsDiv.appendChild(widthBtn);
+            controlsDiv.appendChild(removeBtn);
+
+            inputItem.appendChild(moveControls);
+            inputItem.appendChild(img);
+            inputItem.appendChild(textarea);
+            inputItem.appendChild(controlsDiv);
+            itemsContainer.appendChild(inputItem);
+          });
+        });
+
+        // "Add Page" Button
+        const addPageBtn = document.createElement("button");
+        addPageBtn.textContent = "+ Add New Page";
+        addPageBtn.style.cssText =
+          "width:100%; padding:10px; margin-top:20px; background:#444; border:1px dashed #666; color:#ccc; cursor:pointer;";
+        addPageBtn.onmouseover = () => (addPageBtn.style.background = "#555");
+        addPageBtn.onmouseout = () => (addPageBtn.style.background = "#444");
+        addPageBtn.onclick = () => {
+          pages.push([]);
+          renderInputFields();
+          renderPreviewGrid();
+        };
+        inputListContainer.appendChild(addPageBtn);
+      }
+
+      // --- 3. Render the A4 Preview Grid ---
+      function renderPreviewGrid() {
+        previewContainer.innerHTML = "";
+
+        // Ensure we at least have one page to show
+        if (pages.length === 0) pages.push([]);
+
+        pages.forEach((pageItems, pageIndex) => {
+          // Create Page DOM
+          const pageDiv = document.createElement("div");
+          pageDiv.className = "a4-page";
+          pageDiv.id = `a4-page-${pageIndex}`; // Unique ID for html2canvas if needed
+
+          const gridDiv = document.createElement("div");
+          gridDiv.className = "content-grid";
+
+          // Add items to this page
+          pageItems.forEach((item) => {
+            // Create the main item container
+            const gridItem = document.createElement("div");
+            gridItem.className = "grid-item";
+            if (item.fullWidth) {
+              gridItem.classList.add("full-width");
+            }
+            // Store original fullWidth state on element for calculation logic if needed
+            gridItem.dataset.fullWidth = item.fullWidth;
+
+            // Create image container and image
+            const imgContainer = document.createElement("div");
+            imgContainer.className = "grid-image-container";
+            const img = document.createElement("img");
+            img.src = item.imgUrl;
+            img.className = "grid-image";
+            imgContainer.appendChild(img);
+
+            // Create text block
+            const p = document.createElement("p");
+            p.className = "grid-text";
+            p.textContent = item.text;
+            // Hide text block if empty to save space
+            if (!item.text.trim()) {
+              p.style.display = "none";
+            }
+
+            // Assemble the item
+            gridItem.appendChild(imgContainer);
+            gridItem.appendChild(p);
+            gridDiv.appendChild(gridItem);
+          });
+
+          pageDiv.appendChild(gridDiv);
+          previewContainer.appendChild(pageDiv);
+        });
+
+        // **CRITICAL STEP: Calculate and set layout dimensions**
+        // We wait a tick to ensure DOM is rendered before measuring.
+        setTimeout(calculateDynamicLayout, 0);
+      }
+
+      // --- 4. The Layout Calculation Engine (The Magic) ---
+      function calculateDynamicLayout(skipScaling = false) {
+        // First, handle responsiveness scaling for the preview
+        if (!skipScaling) {
+          scalePreviewPages();
+        }
+
+        // Calculate for EACH page independently
+        const pageGrids = document.querySelectorAll(".content-grid");
+
+        pageGrids.forEach((grid) => {
+          const items = Array.from(grid.querySelectorAll(".grid-item"));
+          if (items.length === 0) return;
+
+          // Calculate rows based on item widths
+          let rowCount = 0;
+          let currentRowWidth = 0;
+
+          // Iterate to simulate how items wrap to count actual rows
+          items.forEach((item) => {
+            const isFull = item.classList.contains("full-width");
+            // If item is full width, it always takes a new row
+            if (isFull) {
+              if (currentRowWidth > 0) {
+                rowCount++; // Finish previous row
+                currentRowWidth = 0;
+              }
+              rowCount++; // This item takes a row
+            } else {
+              // Half width item
+              if (currentRowWidth === 0) {
+                // Start new row
+                currentRowWidth = 0.5;
+              } else {
+                // Complete the row
+                currentRowWidth = 0;
+                rowCount++;
+              }
+            }
+          });
+          // If there is a dangling item in the last row
+          if (currentRowWidth > 0) {
+            rowCount++;
+          }
+
+          // Get the total height available inside the grid container
+          const totalGridHeight = grid.clientHeight;
+
+          // Calculate total height consumed by gaps between rows
+          // (rowCount - 1) gaps, each is 20px defined in CSS
+          const totalGapHeight = Math.max(0, rowCount - 1) * 20;
+
+          // Height available for actual content rows
+          const availableHeight = totalGridHeight - totalGapHeight;
+
+          // Height for each individual row to fit perfectly
+          const heightPerRow = availableHeight / rowCount;
+
+          // Apply this height to all grid items.
+          items.forEach((item) => {
+            item.style.height = `${heightPerRow}px`;
+          });
+        });
+      }
+
+      // Helper to scale preview pages to fit screen width
+      function scalePreviewPages() {
+        const containerWidth = previewContainer.clientWidth; // Available width
+        const pageWidth = 794; // A4 pixel width
+        const margin = 20; // Safety margin
+
+        // Only scale if container is smaller than page
+        if (containerWidth < pageWidth + margin) {
+          const scale = (containerWidth - margin) / pageWidth;
+          document.querySelectorAll(".a4-page").forEach((page) => {
+            page.style.transform = `scale(${scale})`;
+            // Adjust margin to avoid massive white space below scaled element
+            // Height reduces by (1 - scale) * originalHeight
+            const heightDiff = 1123 * (1 - scale);
+            page.style.marginBottom = `-${heightDiff}px`;
+          });
+        } else {
+          // Reset
+          document.querySelectorAll(".a4-page").forEach((page) => {
+            page.style.transform = "scale(1)";
+            page.style.marginBottom = "20px";
+          });
+        }
+      }
+
+      // --- 5. Generate PDF ---
+      window.generatePDF = async function () {
+        if (pages.every((p) => p.length === 0)) {
+          alert("Please select some images first.");
+          return;
+        }
+
+        downloadBtn.textContent = "Generating PDF...";
+        downloadBtn.disabled = true;
+
+        // Array to store original styles for restoration
+        const originalStyles = [];
+        const images = document.querySelectorAll(".grid-image");
+        const pageDivs = document.querySelectorAll(".a4-page");
+
+        // 1. TEMPORARILY RESET SCALE for full resolution capture
+        // We save the current transform to restore it later
+        const pageStyles = [];
+        pageDivs.forEach((page) => {
+          pageStyles.push({
+            element: page,
+            transform: page.style.transform,
+            marginBottom: page.style.marginBottom,
+          });
+          page.style.transform = "scale(1)";
+          page.style.marginBottom = "0";
+        });
+
+        try {
+          // Ensure layout is calculated one last time before capture
+          // Pass 'false' to skip rescaling inside this call if we added that param,
+          // but simpler just to run layout logic without the scale helper if possible.
+          // However, calculateDynamicLayout calls scalePreviewPages().
+          // So we need to override that or just manually run the grid logic?
+          // Actually, since we just manually reset scale(1) above, calculateDynamicLayout
+          // might re-apply scale if we call it now.
+
+          // Let's manually run just the grid logic part if needed, OR just trust existing layout.
+          // The layout (heights) shouldn't change based on zoom level.
+          // So we can skip calculateDynamicLayout() here if we trust the last run.
+          // BUT, to be safe, let's call it, but verify it doesn't break our scale(1).
+          // modifying calculateDynamicLayout to accept a flag would be best.
+
+          // ... See below for 'calculateDynamicLayout' tweak ...
+
+          await document.fonts.ready;
+          await Promise.all(
+            Array.from(images).map((img) => {
+              if (img.complete) return Promise.resolve();
+              return new Promise((resolve) => {
+                img.onload = resolve;
+                img.onerror = resolve;
+              });
+            })
+          );
+
+          // **FIX: Manually calculate and enforce image dimensions to simulate object-fit: contain**
+          // html2canvas sometimes struggles with object-fit, causing stretched images in the output.
+          images.forEach((img) => {
+            const rect = img.getBoundingClientRect();
+            // The parent container is the flex box responsible for centering
+            const parent = img.parentElement;
+            const parentRect = parent.getBoundingClientRect();
+
+            // ... (rest of logic) ...
+
+            // Get natural dimensions
+            const naturalW = img.naturalWidth;
+            const naturalH = img.naturalHeight;
+
+            // Get container dimensions (from the preview on screen)
+            const containerW = parentRect.width;
+            const containerH = parentRect.height;
+
+            if (!naturalW || !naturalH) return;
+
+            // Calculate "contain" fit ratio
+            const ratio = Math.min(
+              containerW / naturalW,
+              containerH / naturalH
+            );
+
+            const newW = naturalW * ratio;
+            const newH = naturalH * ratio;
+
+            // Store original styles to restore later
+            originalStyles.push({
+              element: img,
+              width: img.style.width,
+              height: img.style.height,
+              objectFit: img.style.objectFit,
+            });
+
+            // Apply calculated pixel dimensions
+            // This forces the image to be exactly the size it should be
+            img.style.width = `${newW}px`;
+            img.style.height = `${newH}px`;
+            // 'fill' ensures it fills the box we just created (which is the correct aspect ratio)
+            // or we can use 'none', but 'fill' + explicit dimensions is safest for html2canvas
+            img.style.objectFit = "fill";
+          });
+
+          // Create PDF (A4 Portrait, mm units)
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF("p", "mm", "a4");
+          const pdfWidth = pdf.internal.pageSize.getWidth();
+          const pdfHeight = pdf.internal.pageSize.getHeight();
+
+          // Capture each page
+          const pageDivs = document.querySelectorAll(".a4-page");
+
+          for (let i = 0; i < pageDivs.length; i++) {
+            const pageDiv = pageDivs[i];
+
+            const canvas = await html2canvas(pageDiv, {
+              scale: 2,
+              useCORS: true,
+              logging: false,
+              width: 794,
+              height: 1123,
+              windowWidth: 794,
+              windowHeight: 1123,
+            });
+
+            const imgData = canvas.toDataURL("image/jpeg", 0.9);
+
+            if (i > 0) {
+              pdf.addPage();
+            }
+
+            pdf.addImage(imgData, "JPEG", 0, 0, pdfWidth, pdfHeight);
+          }
+
+          pdf.save("my-image-collection.pdf");
+        } catch (err) {
+          console.error("PDF Error:", err);
+          alert("An error occurred while generating the PDF.");
+        } finally {
+          // **RESTORE STYLES**
+          originalStyles.forEach((entry) => {
+            entry.element.style.width = entry.width;
+            entry.element.style.height = entry.height;
+            entry.element.style.objectFit = entry.objectFit;
+          });
+
+          downloadBtn.textContent = "Download PDF";
+          downloadBtn.disabled = false;
+        }
+      };
+
+      // --- 6. Save & Load Project ---
+      window.saveProject = function () {
+        if (pages.every((p) => p.length === 0)) {
+          alert("Project is empty. Nothing to save.");
+          return;
+        }
+
+        // Convert to JSON
+        const dataStr = JSON.stringify(pages);
+
+        // Create Blob to handle larger data than data URI
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+
+        // Create filename with date
+        const date = new Date().toISOString().slice(0, 10);
+        const exportFileDefaultName = `project-backup-${date}.json`;
+
+        const linkElement = document.createElement("a");
+        linkElement.setAttribute("href", url);
+        linkElement.setAttribute("download", exportFileDefaultName);
+        linkElement.click();
+
+        // Clean up
+        URL.revokeObjectURL(url);
+      };
+
+      const projectInput = document.getElementById("projectInput");
+      projectInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          try {
+            const loadedPages = JSON.parse(event.target.result);
+            // Basic validation
+            if (!Array.isArray(loadedPages))
+              throw new Error("Invalid project file structure");
+
+            if (pages.some((p) => p.length > 0)) {
+              if (
+                !confirm(
+                  "Loading a project will replace your current work. Are you sure?"
+                )
+              ) {
+                projectInput.value = "";
+                return;
+              }
+            }
+
+            pages = loadedPages;
+            // Ensure at least one page structure exists if empty file loaded
+            if (pages.length === 0) pages.push([]);
+
+            renderInputFields();
+            renderPreviewGrid();
+            alert("Project loaded successfully!");
+          } catch (err) {
+            console.error(err);
+            alert(
+              "Failed to load project: The file seems corrupted or invalid."
+            );
+          }
+          // Clear input so same file can be loaded again if needed
+          projectInput.value = "";
+        };
+        reader.readAsText(file);
+      });
+
+      // Recalculate layout on window resize to keep preview accurate
+      let resizeTimeout;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimeout);
+        resizeTimeout = setTimeout(calculateDynamicLayout, 200);
+      });
+    </script>
+  </body>
+</html>

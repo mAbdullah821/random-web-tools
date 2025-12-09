@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JSON Log Viewer</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        padding: 20px;
+      }
+
+      .container {
+        max-width: 1200px;
+        margin: 0 auto;
+      }
+
+      .header {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        margin-bottom: 20px;
+      }
+
+      h1 {
+        color: #333;
+        margin-bottom: 20px;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: 150px;
+        padding: 15px;
+        border: 2px solid #ddd;
+        border-radius: 5px;
+        font-family: "Courier New", monospace;
+        font-size: 14px;
+        resize: vertical;
+      }
+
+      textarea:focus {
+        outline: none;
+        border-color: #667eea;
+      }
+
+      button {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 12px 30px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 16px;
+        margin-top: 15px;
+        transition: transform 0.2s;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      .logs-container {
+        display: grid;
+        gap: 15px;
+      }
+
+      .log-entry {
+        background: white;
+        padding: 20px;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        position: relative;
+      }
+
+      .log-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #f0f0f0;
+      }
+
+      .log-number {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 5px 12px;
+        border-radius: 20px;
+        font-weight: bold;
+        font-size: 14px;
+      }
+
+      .copy-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 8px 15px;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        transition: all 0.3s;
+        margin: 0;
+      }
+
+      .copy-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+      }
+
+      .copy-btn:active {
+        transform: translateY(0);
+      }
+
+      .copy-btn.copied {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+      }
+
+      .copy-icon {
+        font-size: 16px;
+      }
+
+      .log-body {
+        font-family: "Courier New", monospace;
+        font-size: 13px;
+        white-space: pre-wrap;
+        word-wrap: break-word;
+        background: #f8f9fa;
+        padding: 15px;
+        border-radius: 5px;
+        max-height: 400px;
+        overflow-y: auto;
+      }
+
+      .error {
+        color: #dc3545;
+        background: #ffe6e6;
+        padding: 15px;
+        border-radius: 5px;
+        margin-top: 10px;
+        font-family: "Courier New", monospace;
+      }
+
+      .placeholder {
+        text-align: center;
+        padding: 60px 20px;
+        color: white;
+        font-size: 18px;
+      }
+
+      .key {
+        color: #0066cc;
+        font-weight: bold;
+      }
+
+      .string-value {
+        color: #008800;
+      }
+
+      .number-value {
+        color: #cc6600;
+      }
+
+      .boolean-value {
+        color: #cc0066;
+      }
+
+      .null-value {
+        color: #999;
+      }
+
+      .type-indicator {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        color: white;
+        padding: 10px 20px;
+        border-radius: 5px;
+        margin-top: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-size: 14px;
+        font-weight: 500;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        animation: slideIn 0.3s ease-out;
+      }
+
+      .type-indicator.hidden {
+        display: none;
+      }
+
+      .type-badge {
+        background: rgba(255, 255, 255, 0.3);
+        padding: 4px 10px;
+        border-radius: 15px;
+        font-weight: bold;
+        font-size: 12px;
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(-10px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div class="header">
+        <h1>📋 JSON Log Viewer</h1>
+        <textarea
+          id="jsonInput"
+          placeholder='Paste your JSON logs here (array or single object):
+["{\\"name\\":\\"John\\",\\"age\\":30}", "{\\"status\\":\\"error\\",\\"message\\":\\"Failed\\"}"]
+or
+{"name":"John","age":30}'
+        ></textarea>
+        <div id="typeIndicator" class="type-indicator hidden">
+          <span>📊 Detected Type:</span>
+          <span class="type-badge" id="typeBadge"></span>
+        </div>
+        <button onclick="parseAndDisplay()">Parse & Display Logs</button>
+      </div>
+
+      <div id="output">
+        <div class="placeholder">
+          👆 Paste your stringified JSON array above and click "Parse & Display
+          Logs"
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // Store logs array globally so copyLog can access it
+      let storedLogsArray = [];
+
+      function detectJsonType(input) {
+        if (!input || !input.trim()) {
+          return null;
+        }
+
+        const trimmed = input.trim();
+        let type = null;
+        let details = "";
+
+        try {
+          const parsed = JSON.parse(trimmed);
+
+          if (Array.isArray(parsed)) {
+            if (parsed.length === 0) {
+              type = "Empty Array";
+              details = "Empty array";
+            } else {
+              const firstItem = parsed[0];
+              if (typeof firstItem === "string") {
+                // Check if string is JSON
+                try {
+                  JSON.parse(firstItem);
+                  type = "Array of Stringified JSON";
+                  details = `${parsed.length} stringified JSON object(s)`;
+                } catch (e) {
+                  type = "Array of Strings";
+                  details = `${parsed.length} string(s)`;
+                }
+              } else if (typeof firstItem === "object" && firstItem !== null) {
+                type = "Array of JSON Objects";
+                details = `${parsed.length} JSON object(s)`;
+              } else {
+                type = "Array of Primitives";
+                details = `${parsed.length} item(s)`;
+              }
+            }
+          } else if (typeof parsed === "object" && parsed !== null) {
+            type = "Single JSON Object";
+            details = "One JSON object";
+          } else {
+            type = "Primitive Value";
+            details = typeof parsed;
+          }
+        } catch (e) {
+          // Check if it's a stringified JSON
+          if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+            try {
+              const unquoted = JSON.parse(trimmed);
+              if (typeof unquoted === "string") {
+                try {
+                  JSON.parse(unquoted);
+                  type = "Stringified JSON Object";
+                  details = "String containing JSON";
+                } catch (e2) {
+                  type = "String";
+                  details = "Plain string";
+                }
+              }
+            } catch (e2) {
+              type = "Invalid JSON";
+              details = "Cannot parse";
+            }
+          } else {
+            type = "Invalid JSON";
+            details = "Cannot parse";
+          }
+        }
+
+        return { type, details };
+      }
+
+      function showTypeIndicator(typeInfo) {
+        const indicator = document.getElementById("typeIndicator");
+        const badge = document.getElementById("typeBadge");
+
+        if (!typeInfo) {
+          indicator.classList.add("hidden");
+          return;
+        }
+
+        badge.textContent = `${typeInfo.type} (${typeInfo.details})`;
+        indicator.classList.remove("hidden");
+      }
+
+      function syntaxHighlight(json) {
+        if (typeof json !== "string") {
+          json = JSON.stringify(json, null, 2);
+        }
+        json = json
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        return json.replace(
+          /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+          function (match) {
+            let cls = "number-value";
+            if (/^"/.test(match)) {
+              if (/:$/.test(match)) {
+                cls = "key";
+              } else {
+                cls = "string-value";
+              }
+            } else if (/true|false/.test(match)) {
+              cls = "boolean-value";
+            } else if (/null/.test(match)) {
+              cls = "null-value";
+            }
+            return '<span class="' + cls + '">' + match + "</span>";
+          }
+        );
+      }
+
+      function copyLog(index, button) {
+        if (!storedLogsArray || !storedLogsArray[index]) {
+          console.error("Log not found at index:", index);
+          return;
+        }
+
+        const log = storedLogsArray[index];
+        let textToCopy;
+
+        // If log is a string, copy it as-is; otherwise stringify it
+        if (typeof log === "string") {
+          textToCopy = log;
+        } else {
+          textToCopy = JSON.stringify(log, null, 2);
+        }
+
+        // Copy to clipboard
+        navigator.clipboard
+          .writeText(textToCopy)
+          .then(() => {
+            // Update button appearance
+            const copyText = button.querySelector(".copy-text");
+            const originalText = copyText.textContent;
+            copyText.textContent = "Copied!";
+            button.classList.add("copied");
+
+            // Reset button after 2 seconds
+            setTimeout(() => {
+              copyText.textContent = originalText;
+              button.classList.remove("copied");
+            }, 2000);
+          })
+          .catch((err) => {
+            console.error("Failed to copy:", err);
+            // Fallback for older browsers
+            const textArea = document.createElement("textarea");
+            textArea.value = textToCopy;
+            textArea.style.position = "fixed";
+            textArea.style.opacity = "0";
+            document.body.appendChild(textArea);
+            textArea.select();
+            try {
+              document.execCommand("copy");
+              const copyText = button.querySelector(".copy-text");
+              const originalText = copyText.textContent;
+              copyText.textContent = "Copied!";
+              button.classList.add("copied");
+              setTimeout(() => {
+                copyText.textContent = originalText;
+                button.classList.remove("copied");
+              }, 2000);
+            } catch (fallbackErr) {
+              console.error("Fallback copy failed:", fallbackErr);
+              alert("Failed to copy to clipboard");
+            }
+            document.body.removeChild(textArea);
+          });
+      }
+
+      function parseAndDisplay() {
+        const input = document.getElementById("jsonInput").value.trim();
+        const output = document.getElementById("output");
+
+        if (!input) {
+          output.innerHTML =
+            '<div class="placeholder">Please paste your JSON logs above</div>';
+          return;
+        }
+
+        try {
+          // Parse the input
+          let parsed = JSON.parse(input);
+          let logsArray = [];
+
+          // Handle different input types
+          if (Array.isArray(parsed)) {
+            // It's an array - use it directly
+            logsArray = parsed;
+          } else if (typeof parsed === "object" && parsed !== null) {
+            // It's a single object - wrap it in an array
+            logsArray = [parsed];
+          } else {
+            // It's a primitive - wrap it in an array
+            logsArray = [parsed];
+          }
+
+          // Store logs array globally
+          storedLogsArray = logsArray;
+
+          let html = '<div class="logs-container">';
+
+          logsArray.forEach((log, index) => {
+            let parsedLog;
+
+            // If log is a string, try to parse it as JSON
+            if (typeof log === "string") {
+              try {
+                parsedLog = JSON.parse(log);
+              } catch (e) {
+                // If parsing fails, display as plain string
+                parsedLog = log;
+              }
+            } else {
+              parsedLog = log;
+            }
+
+            html += `
+                        <div class="log-entry">
+                            <div class="log-header">
+                                <div class="log-number">Log #${index + 1}</div>
+                                <button class="copy-btn" onclick="copyLog(${index}, this)">
+                                    <span class="copy-icon">📋</span>
+                                    <span class="copy-text">Copy</span>
+                                </button>
+                            </div>
+                            <div class="log-body" data-log-index="${index}">${syntaxHighlight(
+              parsedLog
+            )}</div>
+                        </div>
+                    `;
+          });
+
+          html += "</div>";
+          output.innerHTML = html;
+        } catch (e) {
+          output.innerHTML = `
+                    <div class="log-entry">
+                        <div class="error">
+                            <strong>Parsing Error:</strong><br>
+                            ${e.message}<br><br>
+                            Please ensure your input is valid JSON (array, object, or stringified JSON).
+                        </div>
+                    </div>
+                `;
+        }
+      }
+
+      // Auto-detect type on input change
+      document.addEventListener("DOMContentLoaded", function () {
+        const textarea = document.getElementById("jsonInput");
+
+        textarea.addEventListener("input", function () {
+          const input = this.value.trim();
+          const typeInfo = detectJsonType(input);
+          showTypeIndicator(typeInfo);
+        });
+
+        textarea.addEventListener("paste", function () {
+          // Small delay to ensure paste content is in textarea
+          setTimeout(() => {
+            const input = this.value.trim();
+            const typeInfo = detectJsonType(input);
+            showTypeIndicator(typeInfo);
+          }, 10);
+        });
+      });
+    </script>
+  </body>
+</html>
